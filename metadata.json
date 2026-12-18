@@ -1,0 +1,11 @@
+{
+  "name": "Leo new AI bot",
+  "description": "Leo new AI bot: motor no humano de inteligencia periodística y análisis estratégico en español (es-MX), con voz original, chat con Gemini, memoria editable y herramientas locales.",
+  "requestFramePermissions": [
+    "notifications",
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
