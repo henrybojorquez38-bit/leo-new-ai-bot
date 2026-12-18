@@ -1,16 +1,12 @@
 import express from 'express';
+import fs from 'fs';
 import path from 'path';
-import { fileURLToPath } from 'url';
-import { createServer as createViteServer } from 'vite';
 import { GoogleGenAI } from '@google/genai';
 import dotenv from 'dotenv';
 
 dotenv.config();
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 const LEO_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 
 const ALLOWED_IMAGE_MIMES = new Set([
@@ -538,18 +534,33 @@ Aclara que las métricas numéricas son estimaciones ilustrativas para el módul
     }
   });
 
-  // Vite Integration
+  // Vite Integration (dev) or Static Dist (production)
   if (process.env.NODE_ENV !== 'production') {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path.join(process.cwd(), 'dist');
+    const candidateFromCwd = path.join(process.cwd(), 'dist');
+    const candidateFromDirname =
+      typeof __dirname === 'string' && __dirname.length > 0 ? path.resolve(__dirname) : '';
+    const distPath =
+      candidateFromDirname && fs.existsSync(path.join(candidateFromDirname, 'index.html'))
+        ? candidateFromDirname
+        : candidateFromCwd;
+
     app.use(express.static(distPath));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distPath, 'index.html'));
+    app.get('*', (req, res) => {
+      if (req.path.startsWith('/api/')) {
+        return res.status(404).json({ error: 'Ruta de API no encontrada.' });
+      }
+      const indexFile = path.join(distPath, 'index.html');
+      if (fs.existsSync(indexFile)) {
+        return res.sendFile(indexFile);
+      }
+      return res.status(404).send('Build estático no encontrado.');
     });
   }
 
@@ -558,4 +569,7 @@ Aclara que las métricas numéricas son estimaciones ilustrativas para el módul
   });
 }
 
-startServer();
+startServer().catch((err) => {
+  console.error('Error fatal al iniciar el servidor:', err);
+  process.exit(1);
+});
